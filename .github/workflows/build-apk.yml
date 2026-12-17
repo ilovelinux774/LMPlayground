@@ -2,6 +2,13 @@ name: Build Android APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - arena/6c08dcb0-lmplayground
+    paths:
+      - 'android/**'
+      - 'core/**'
+      - '.github/workflows/build-apk.yml'
 
 jobs:
   build-apk:
