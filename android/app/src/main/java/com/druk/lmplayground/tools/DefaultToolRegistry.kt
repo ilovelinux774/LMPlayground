@@ -19,4 +19,7 @@ fun ToolRegistry.Companion.createDefault(context: Context): ToolRegistry =
         register(WebSearchTool(webLinkStore))
         register(WebFetchTool(webLinkStore))
         register(JavaScriptTool(context))
+        McpServerStore(context).all().forEach { server ->
+            server.tools.forEach { tool -> register(McpTool(server, tool)) }
+        }
     }

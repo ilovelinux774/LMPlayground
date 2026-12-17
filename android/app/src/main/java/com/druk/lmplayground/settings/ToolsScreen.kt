@@ -20,6 +20,12 @@ import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
+import com.druk.lmplayground.tools.McpServerStore
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -77,6 +83,10 @@ fun ToolsScreen(
     enabledStates: Map<String, Boolean>,
     onToolEnabledChanged: (String, Boolean) -> Unit,
     onBackClick: () -> Unit,
+    mcpServers: List<McpServerStore.Server> = emptyList(),
+    mcpStatus: String? = null,
+    onConnectMcp: (String, String) -> Unit = { _, _ -> },
+    onRemoveMcp: (String) -> Unit = {},
 ) {
     Scaffold(
         topBar = {
@@ -97,6 +107,10 @@ fun ToolsScreen(
             tools = tools,
             enabledStates = enabledStates,
             onToolEnabledChanged = onToolEnabledChanged,
+            mcpServers = mcpServers,
+            mcpStatus = mcpStatus,
+            onConnectMcp = onConnectMcp,
+            onRemoveMcp = onRemoveMcp,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
@@ -109,18 +123,50 @@ fun ToolsContent(
     tools: List<Tool>,
     enabledStates: Map<String, Boolean>,
     onToolEnabledChanged: (String, Boolean) -> Unit,
+    mcpServers: List<McpServerStore.Server> = emptyList(),
+    mcpStatus: String? = null,
+    onConnectMcp: (String, String) -> Unit = { _, _ -> },
+    onRemoveMcp: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    var showMcpDialog by remember { mutableStateOf(false) }
     Column(modifier = modifier.verticalScroll(rememberScrollState())) {
         tools.forEach { tool ->
-            ToolRow(
-                tool = tool,
-                enabled = enabledStates[tool.name] ?: false,
-                onToggle = { onToolEnabledChanged(tool.name, it) },
-            )
+            ToolRow(tool = tool, enabled = enabledStates[tool.name] ?: false,
+                onToggle = { onToolEnabledChanged(tool.name, it) })
             HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
         }
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Text("MCP servers", style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.height(4.dp))
+            Text("Connect a remote Model Context Protocol server over HTTP. Its tools become available to models (off by default).", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            mcpServers.forEach { server ->
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(server.name, style = MaterialTheme.typography.titleMedium)
+                        Text("${server.url} · ${server.tools.size} tools", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    TextButton(onClick = { onRemoveMcp(server.id) }) { Text("Remove") }
+                }
+            }
+            if (mcpStatus != null) Text(mcpStatus, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = { showMcpDialog = true }) { Text("Add MCP server") }
+        }
     }
+    if (showMcpDialog) McpConnectDialog(onDismiss = { showMcpDialog = false }, onConnect = { name, url -> onConnectMcp(name, url); showMcpDialog = false })
+}
+
+@Composable
+private fun McpConnectDialog(onDismiss: () -> Unit, onConnect: (String, String) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    var url by remember { mutableStateOf("") }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text("Connect MCP server") },
+        text = { Column {
+            OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name (optional)") }, singleLine = true)
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(value = url, onValueChange = { url = it }, label = { Text("Server URL") }, placeholder = { Text("https://example.com/mcp") }, singleLine = true)
+            Text("Only connect to servers you trust. Tool calls and their arguments are sent to that server.", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } }, confirmButton = { TextButton(onClick = { onConnect(name, url) }, enabled = url.startsWith("http://") || url.startsWith("https://")) { Text("Connect") } }, dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
 }
 
 @Composable

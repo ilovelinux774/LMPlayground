@@ -8,6 +8,8 @@ import android.view.ViewGroup.LayoutParams
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.ComposeView
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
@@ -27,10 +29,16 @@ class ToolsFragment : Fragment() {
         setContent {
             PlaygroundTheme {
                 val enabled by toolsViewModel.enabled.collectAsStateWithLifecycle()
+                val servers by toolsViewModel.servers.collectAsStateWithLifecycle()
+                val mcpStatus by toolsViewModel.mcpStatus.collectAsStateWithLifecycle()
                 ToolsScreen(
                     tools = toolsViewModel.tools,
                     enabledStates = enabled,
                     onToolEnabledChanged = { name, value -> toolsViewModel.setEnabled(name, value) },
+                    mcpServers = servers,
+                    mcpStatus = mcpStatus,
+                    onConnectMcp = { name, url -> viewLifecycleOwner.lifecycleScope.launch { toolsViewModel.connectMcp(name, url) } },
+                    onRemoveMcp = toolsViewModel::removeMcp,
                     onBackClick = { findNavController().popBackStack() },
                 )
             }

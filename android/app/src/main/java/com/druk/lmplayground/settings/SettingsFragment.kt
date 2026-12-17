@@ -362,10 +362,16 @@ class SettingsFragment : Fragment() {
     @androidx.compose.runtime.Composable
     private fun ToolsDetailPane() {
         val enabled by toolsViewModel.enabled.collectAsStateWithLifecycle()
+        val servers by toolsViewModel.servers.collectAsStateWithLifecycle()
+        val mcpStatus by toolsViewModel.mcpStatus.collectAsStateWithLifecycle()
         ToolsContent(
             tools = toolsViewModel.tools,
             enabledStates = enabled,
             onToolEnabledChanged = { name, value -> toolsViewModel.setEnabled(name, value) },
+            mcpServers = servers,
+            mcpStatus = mcpStatus,
+            onConnectMcp = { name, url -> viewLifecycleOwner.lifecycleScope.launch { toolsViewModel.connectMcp(name, url) } },
+            onRemoveMcp = toolsViewModel::removeMcp,
         )
     }
 
