@@ -10,6 +10,9 @@ on:
       - 'core/**'
       - '.github/workflows/build-apk.yml'
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-24.04
@@ -55,10 +58,17 @@ jobs:
           echo "SPIRV_HEADERS_DIR=$(dirname "$SPIRV_CFG")" >> "$GITHUB_ENV"
       - name: Build debug APKs
         run: ./gradlew assembleDebug -PskipScreenshots
-      - name: Upload APKs
-        uses: actions/upload-artifact@v6
-        with:
-          name: lm-playground-debug-apks
-          path: android/app/build/outputs/apk/**/*.apk
-          if-no-files-found: error
-          retention-days: 14
+      - name: Upload APKs as public release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          mapfile -t apks < <(find app/build/outputs/apk -type f -name '*.apk' -print | sort)
+          test "${#apks[@]}" -gt 0
+          tag="debug-apk-${GITHUB_RUN_ID}"
+          gh release create "$tag" "${apks[@]}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "LM Playground debug APKs · ${GITHUB_RUN_NUMBER}" \
+            --notes "Debug APK build from commit ${GITHUB_SHA}. These APKs are unsigned for Play Store distribution and are intended for testing." \
+            --prerelease
