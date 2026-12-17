@@ -5,6 +5,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import okhttp3.FormBody
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -93,7 +94,7 @@ class McpOAuth(private val context: Context) {
     }
 
     private fun postJson(url: String, json: JSONObject): JSONObject {
-        val request = Request.Builder().url(url).post(json.toString().toRequestBody(okhttp3.MediaType.Companion.toMediaType("application/json"))).build()
+        val request = Request.Builder().url(url).post(json.toString().toRequestBody("application/json".toMediaType())).build()
         return http.newCall(request).execute().use { r ->
             val body = r.body?.string().orEmpty()
             if (!r.isSuccessful) throw IllegalStateException("OAuth client registration failed (HTTP ${r.code}): $body")
