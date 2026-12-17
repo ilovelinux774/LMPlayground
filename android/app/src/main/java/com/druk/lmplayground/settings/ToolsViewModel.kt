@@ -10,6 +10,10 @@ import com.druk.llamacpp.tools.ToolRegistry
 import com.druk.lmplayground.tools.createDefault
 import com.druk.lmplayground.tools.McpHttpClient
 import com.druk.lmplayground.tools.McpServerStore
+import com.druk.lmplayground.tools.McpOAuth
+import com.druk.lmplayground.tools.McpTokenStore
+import android.content.Intent
+import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -29,21 +33,35 @@ class ToolsViewModel(app: Application) : AndroidViewModel(app) {
     val mcpStatus: StateFlow<String?> = _mcpStatus
 
     suspend fun connectMcp(name: String, url: String) {
-        _mcpStatus.value = "Connecting…"
+        _mcpStatus.value = "Starting secure sign-in…"
+        val serverId = java.util.UUID.randomUUID().toString()
         try {
             val normalized = url.trim()
             require(normalized.startsWith("https://") || normalized.startsWith("http://")) { "Enter a valid http(s) URL" }
-            val tools = withContext(Dispatchers.IO) { McpHttpClient(normalized).discover() }
-            require(tools.isNotEmpty()) { "Connected, but the server exposed no tools" }
-            val server = McpServerStore.Server(java.util.UUID.randomUUID().toString(), name.trim().ifBlank { normalized }, normalized, tools)
+            val app = getApplication<Application>()
+            val token = withContext(Dispatchers.IO) {
+                McpOAuth(app).authorize(normalized, "phone:read phone:control") { message ->
+                    _mcpStatus.value = message
+                    val verification = Regex("https?://[^\\s]+") .find(message)?.value?.trimEnd('.')
+                    if (verification != null) runCatching {
+                        app.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(verification)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                }
+            }
+            McpTokenStore(app).save(serverId, token)
+            _mcpStatus.value = "Approved. Loading MCP tools…"
+            val tools = withContext(Dispatchers.IO) { McpHttpClient(normalized, token.accessToken).discover() }
+            require(tools.isNotEmpty()) { "Authorized, but the server exposed no tools" }
+            val server = McpServerStore.Server(serverId, name.trim().ifBlank { normalized }, normalized, tools)
             mcpStore.save(server)
             _servers.value = mcpStore.all()
             refreshToolCatalog()
-            _mcpStatus.value = "Connected: ${tools.size} tools. Enable each tool below; reopen the chat to apply changes."
-        } catch (e: Exception) { _mcpStatus.value = e.message ?: "Could not connect" }
+            _mcpStatus.value = "Connected with OAuth: ${tools.size} tools. Enable tools below; reopen the chat to apply."
+        } catch (e: Exception) { McpTokenStore(getApplication()).remove(serverId); _mcpStatus.value = e.message ?: "Could not connect" }
     }
 
     fun removeMcp(id: String) {
+        McpTokenStore(getApplication()).remove(id)
         mcpStore.remove(id)
         _servers.value = mcpStore.all()
         refreshToolCatalog()

@@ -10,13 +10,14 @@ import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 /** Minimal MCP Streamable HTTP client; calls use standard JSON-RPC initialize and tools/call. */
-class McpHttpClient(private val endpoint: String) {
+class McpHttpClient(private val endpoint: String, private val accessToken: String? = null) {
     private val client = OkHttpClient.Builder().connectTimeout(12, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
     private val mediaType = "application/json".toMediaType()
     private fun request(body: JSONObject, session: String? = null): okhttp3.Response {
         val req = Request.Builder().url(endpoint).header("Accept", "application/json, text/event-stream")
             .post(body.toString().toRequestBody(mediaType))
         if (session != null) req.header("MCP-Session-Id", session)
+        if (!accessToken.isNullOrBlank()) req.header("Authorization", "Bearer $accessToken")
         return client.newCall(req.build()).execute()
     }
 
@@ -74,9 +75,13 @@ class McpHttpClient(private val endpoint: String) {
     }
 }
 
-class McpTool(private val server: McpServerStore.Server, private val info: McpServerStore.McpToolInfo) : Tool {
+class McpTool(private val server: McpServerStore.Server, private val info: McpServerStore.McpToolInfo, private val tokenStore: McpTokenStore) : Tool {
     override val name = "mcp_${server.id.take(8)}_${info.name}".replace(Regex("[^A-Za-z0-9_-]"), "_").take(64)
     override val description = "MCP server ${server.name}: ${info.description.ifBlank { info.name }}"
     override val parametersSchema = info.schema
-    override fun execute(arguments: String): String = McpHttpClient(server.url).call(info.name, arguments)
+    override fun execute(arguments: String): String {
+        val token = tokenStore.accessToken(server.id)
+        if (token == null) return """{\"error\":\"MCP OAuth token is missing or unreadable. Remove and reconnect this server.\"}"""
+        return McpHttpClient(server.url, token).call(info.name, arguments)
+    }
 }

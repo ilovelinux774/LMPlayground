@@ -165,7 +165,7 @@ private fun McpConnectDialog(onDismiss: () -> Unit, onConnect: (String, String) 
             OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name (optional)") }, singleLine = true)
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(value = url, onValueChange = { url = it }, label = { Text("Server URL") }, placeholder = { Text("https://example.com/mcp") }, singleLine = true)
-            Text("Only connect to servers you trust. Tool calls and their arguments are sent to that server.", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("OAuth device sign-in is supported. This connection requests phone:read and phone:control; the server will ask you to approve access. Tool calls and their arguments are sent to that server.", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } }, confirmButton = { TextButton(onClick = { onConnect(name, url) }, enabled = url.startsWith("http://") || url.startsWith("https://")) { Text("Connect") } }, dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
 }
 
