@@ -815,6 +815,9 @@ class ConversationViewModel(val app: Application) : AndroidViewModel(app) {
             val sessionId = ensureSession(message)
             sessionStore.persistMessage(sessionId, userMessage, persistedImageFile?.absolutePath)
 
+            // Settings may have changed after this conversation's registry was created.
+            // Refresh on each turn so newly connected MCP tools reach the model schema.
+            refreshMcpTools()
             generation.runTurn(
                 content = buildWireContent(sessionId, message.content),
                 enableThinking = enableThinking,
