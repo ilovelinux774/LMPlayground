@@ -308,6 +308,9 @@ class ConversationFragment : Fragment() {
                 mutableStateOf<com.druk.lmplayground.data.RagDocumentEntity?>(null)
             }
             var showParamsSheet by remember { mutableStateOf(false) }
+            LaunchedEffect(showParamsSheet) {
+                if (showParamsSheet) viewModel.refreshMcpTools()
+            }
 
             val dictationState by viewModel.dictation.state.observeAsState(DictationState.Idle)
             val micOn by viewModel.dictation.micOn.observeAsState(false)

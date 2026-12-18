@@ -34,6 +34,9 @@ import com.druk.lmplayground.storage.StoragePreferences
 import com.druk.lmplayground.storage.StorageRepository
 import com.druk.llamacpp.tools.ToolRegistry
 import com.druk.lmplayground.tools.createDefault
+import com.druk.lmplayground.tools.McpServerStore
+import com.druk.lmplayground.tools.McpTokenStore
+import com.druk.lmplayground.tools.McpTool
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.lifecycle.Observer
 import androidx.work.WorkInfo
@@ -1383,6 +1386,24 @@ class ConversationViewModel(val app: Application) : AndroidViewModel(app) {
             _supportsToolCalling.postValue(false)
             _toolEnabledStates.postValue(emptyMap())
         }
+    }
+
+    /** Reload connected MCP tools so servers added in Settings while this chat is alive appear here too. */
+    @MainThread
+    fun refreshMcpTools() {
+        val servers = McpServerStore(app).all()
+        val tokenStore = McpTokenStore(app)
+        val mcpTools = servers.flatMap { server -> server.tools.map { McpTool(server, it, tokenStore) } }
+        toolRegistry.replaceToolsWithPrefix("mcp_", mcpTools)
+        val filename = _loadedModel.value?.filename
+        val states = _toolEnabledStates.value.orEmpty().filterKeys { !it.startsWith("mcp_") }.toMutableMap()
+        for (tool in mcpTools) {
+            val enabled = filename?.let { storagePreferences.effectiveToolEnabled(it, tool.name) }
+                ?: storagePreferences.isToolEnabledDefault(tool.name)
+            toolRegistry.setToolEnabled(tool.name, enabled)
+            states[tool.name] = enabled
+        }
+        _toolEnabledStates.value = states
     }
 
     /**

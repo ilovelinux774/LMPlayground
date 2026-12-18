@@ -18,6 +18,13 @@ class ToolRegistry {
         tools[tool.name] = tool
     }
 
+    /** Replace a dynamically loaded tool family, such as connected MCP server tools. */
+    fun replaceToolsWithPrefix(prefix: String, replacements: List<Tool>) {
+        val removed = tools.keys.filter { it.startsWith(prefix) }
+        removed.forEach { tools.remove(it); enabledState.remove(it) }
+        replacements.forEach(::register)
+    }
+
     fun getAllTools(): List<Tool> = tools.values.toList()
 
     fun getTool(name: String): Tool? = tools[name]
