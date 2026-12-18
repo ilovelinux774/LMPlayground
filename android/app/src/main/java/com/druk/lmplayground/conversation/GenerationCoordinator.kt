@@ -147,8 +147,14 @@ class GenerationCoordinator(
             listener.onToolStatesHydrated(states)
         }
 
-        // Tools are active when model supports it and user has tools enabled
+        // Tools are active when model supports it and user has tools enabled.
         val toolsActive = supportsToolCalling && toolRegistry.hasEnabledTools()
+        // Gemma 4 and other thinking-channel models can return an empty content
+        // channel when tools are enabled but thinking is disabled. Keep the
+        // tool-enabled turn in thinking mode so the first response (including
+        // direct answers that don't call a tool) doesn't disappear. For models
+        // without a thinking mode the generation flag is ignored by the template.
+        val thinkingForTurn = enableThinking || toolsActive
         try {
             val toolsJson = if (toolsActive) toolRegistry.toOpenAIToolsJson() else "[]"
             llamaSession.setTools(toolsJson)
@@ -166,7 +172,7 @@ class GenerationCoordinator(
             if (imageBytes != null) {
                 llamaSession.setImageData(imageBytes)
             }
-            llamaSession.addMessage(content, enableThinking)
+            llamaSession.addMessage(content, thinkingForTurn)
         } catch (e: InferenceUnavailableException) {
             Log.w(TAG, "addMessage failed: service unavailable", e)
             listener.onUserError(
@@ -184,8 +190,8 @@ class GenerationCoordinator(
         val callback = object : LlamaGenerationCallback {
             var totalTokens = 0
             var thinkingTokenCount = 0
-            var thinkingComplete = !enableThinking
-            var modelIsThinking = enableThinking
+            var thinkingComplete = !thinkingForTurn
+            var modelIsThinking = thinkingForTurn
             // Throttle the silent token-count notification update to
             // ~1/sec: setForegroundContent is a blocking binder call,
             // so we must not fire it on every streamed token.
@@ -319,7 +325,7 @@ class GenerationCoordinator(
             ).run(
                 callback = callback,
                 supportsThinking = supportsThinking,
-                enableThinking = enableThinking,
+                enableThinking = thinkingForTurn,
                 isActive = { this.isActive },
             )
         } catch (e: InferenceUnavailableException) {
